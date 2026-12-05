@@ -1,0 +1,14 @@
+# Java / Maven
+target/
+*.class
+# IntelliJ
+.idea/
+*.iml
+# Fichiers uploadés
+backend/uploads/
+# Node
+node_modules/
+dist/
+# Flutter
+mobile/build/
+mobile/.dart_tool/
