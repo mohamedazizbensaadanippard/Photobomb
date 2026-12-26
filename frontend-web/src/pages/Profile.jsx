@@ -1,125 +1,177 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useAuth } from "../context/AuthContext.jsx";
-import { uploadPhotoProfil, modifierProfil, changerMotDePasse } from "../api/users.js";
-import { urlPhoto } from "../api/client.js";
 import { useToast } from "../context/ToastContext.jsx";
-import Bouton from "../components/Bouton.jsx";
+import { modifierProfil, changerMotDePasse, changerPhotoProfil } from "../api/users.js";
+import Avatar from "../components/Avatar/Avatar.jsx";
+import Icon from "../components/Icon/Icon.jsx";
 
-const EMAIL_VALIDE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-export default function Profile() {
-  const { user, mettreAJourUser, remplacerSession } = useAuth();
+// Mon profil : photo, informations, mot de passe
+function Profile() {
+  const { user, mettreAJour } = useAuth();
   const notifier = useToast();
-  const [erreur, setErreur] = useState("");
-  const [envoi, setEnvoi] = useState(false);
+  const inputPhoto = useRef(null);
 
-  const [form, setForm] = useState({ nom: user.nom || "", alias: user.alias || "", email: user.email || "" });
-  const [erreurProfil, setErreurProfil] = useState("");
-  const [envoiProfil, setEnvoiProfil] = useState(false);
+  // Informations
+  const [nom, setNom] = useState(user.nom || "");
+  const [alias, setAlias] = useState(user.alias || "");
+  const [email, setEmail] = useState(user.email || "");
+  const [bio, setBio] = useState(user.bio || "");
+  const [erreur, setErreur] = useState({});
 
-  const videMdp = { ancien: "", nouveau: "", confirmation: "" };
-  const [mdp, setMdp] = useState(videMdp);
-  const [erreurMdp, setErreurMdp] = useState("");
-  const [envoiMdp, setEnvoiMdp] = useState(false);
+  // Mot de passe
+  const [ancien, setAncien] = useState("");
+  const [nouveau, setNouveau] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  const [erreurMdp, setErreurMdp] = useState({});
 
-  async function changerPhoto(e) {
-    const fichier = e.target.files?.[0];
+  // Nouvelle photo de profil
+  async function nouvellePhoto(e) {
+    const fichier = e.target.files[0];
+    e.target.value = "";
     if (!fichier) return;
-
-    setErreur("");
-    setEnvoi(true);
     try {
-      const userModifie = await uploadPhotoProfil(fichier);
-      mettreAJourUser(userModifie);
+      const resultat = await changerPhotoProfil(user.id, fichier);
+      mettreAJour(resultat);
       notifier("Photo de profil mise à jour");
     } catch (err) {
-      setErreur(err.message);
-    } finally {
-      setEnvoi(false);
-      e.target.value = "";
+      notifier(err.message, "erreur");
     }
   }
 
-  async function enregistrerProfil(e) {
+  // Enregistrer nom, nom d'utilisateur, email, bio
+  async function handleSubmit(e) {
     e.preventDefault();
-    const nom = form.nom.trim();
-    const alias = form.alias.trim();
-    const email = form.email.trim();
-    const probleme =
-      (!nom && "Le nom est obligatoire") ||
-      (!alias && "L'alias est obligatoire") ||
-      (!email && "L'email est obligatoire") ||
-      (!EMAIL_VALIDE.test(email) && "L'email n'est pas valide") ||
-      "";
-    setErreurProfil(probleme);
-    if (probleme) return;
 
-    setEnvoiProfil(true);
+    let newerreur = {};
+    if (nom === "") {
+      newerreur.nom = "Veuillez indiquer votre nom";
+    }
+    if (alias === "") {
+      newerreur.alias = "Veuillez choisir un nom d'utilisateur";
+    }
+    if (email === "") {
+      newerreur.email = "Veuillez indiquer votre email";
+    } else if (!/\S+@\S+\.\S+/.test(email)) {
+      newerreur.email = "Veuillez introduire un email valide";
+    }
+    if (Object.keys(newerreur).length > 0) {
+      setErreur(newerreur);
+      return;
+    }
+
+    setErreur({});
     try {
-      remplacerSession(await modifierProfil({ nom, alias, email }));
-      notifier("Profil mis à jour");
+      const resultat = await modifierProfil(user.id, { nom: nom, alias: alias, email: email, bio: bio });
+      mettreAJour(resultat);
+      notifier("Profil enregistré");
     } catch (err) {
-      setErreurProfil(err.message);
-    } finally {
-      setEnvoiProfil(false);
+      setErreur({ general: err.message });
     }
   }
 
-  async function enregistrerMotDePasse(e) {
+  // Changer le mot de passe
+  async function handleSubmitMdp(e) {
     e.preventDefault();
-    const probleme =
-      (!mdp.ancien && "L'ancien mot de passe est obligatoire") ||
-      (mdp.nouveau.length < 8 && "Le mot de passe doit contenir au moins 8 caractères") ||
-      (mdp.nouveau !== mdp.confirmation && "Les mots de passe ne sont pas identiques") ||
-      "";
-    setErreurMdp(probleme);
-    if (probleme) return;
 
-    setEnvoiMdp(true);
+    let newerreur = {};
+    if (ancien === "") {
+      newerreur.ancien = "Veuillez introduire votre mot de passe actuel";
+    }
+    if (nouveau.length < 8) {
+      newerreur.nouveau = "Le mot de passe doit contenir au moins 8 caractères";
+    } else if (!/[A-Z]/.test(nouveau)) {
+      newerreur.nouveau = "Le mot de passe doit contenir au moins une majuscule";
+    } else if (!/[0-9]/.test(nouveau)) {
+      newerreur.nouveau = "Le mot de passe doit contenir au moins un chiffre";
+    }
+    if (confirmation !== nouveau) {
+      newerreur.confirmation = "Les mots de passe ne sont pas identiques";
+    }
+    if (Object.keys(newerreur).length > 0) {
+      setErreurMdp(newerreur);
+      return;
+    }
+
+    setErreurMdp({});
     try {
-      await changerMotDePasse(mdp.ancien, mdp.nouveau);
-      setMdp(videMdp);
+      await changerMotDePasse(user.id, ancien, nouveau);
+      setAncien("");
+      setNouveau("");
+      setConfirmation("");
       notifier("Mot de passe modifié");
     } catch (err) {
-      setErreurMdp(err.message);
-    } finally {
-      setEnvoiMdp(false);
+      setErreurMdp({ general: err.message }); // ex : "Ancien mot de passe incorrect"
     }
   }
 
-  const initiales = (user.alias || user.nom || "?").slice(0, 2).toUpperCase();
-
   return (
-    <div className="carte">
-      <h1>Mon profil</h1>
-      <div className="photo-profil">
-        <span className="avatar avatar-grande">
-          {user.photoProfil ? <img src={urlPhoto(user.photoProfil)} alt="Photo de profil de l'utilisateur" /> : initiales}
-        </span>
-        <label className="btn btn-clair">
-          {envoi ? "Envoi..." : "Changer la photo"}
-          <input type="file" accept="image/jpeg,image/png,image/gif,image/webp" onChange={changerPhoto} disabled={envoi} hidden />
-        </label>
+    <>
+      <div className="entete">
+        <div>
+          <h1>Mon profil</h1>
+          <p className="sous-titre">Vos informations et votre photo</p>
+        </div>
       </div>
-      {erreur && <p className="erreur">{erreur}</p>}
 
-      <form className="formulaire formulaire-profil" onSubmit={enregistrerProfil} noValidate>
-        <h2>Mes informations</h2>
-        {erreurProfil && <p className="erreur">{erreurProfil}</p>}
-        <label>Nom <input value={form.nom} maxLength={100} onChange={(e) => setForm({ ...form, nom: e.target.value })} /></label>
-        <label>Alias <input value={form.alias} maxLength={50} onChange={(e) => setForm({ ...form, alias: e.target.value })} /></label>
-        <label>Email <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></label>
-        <Bouton type="submit" chargement={envoiProfil}>Enregistrer</Bouton>
-      </form>
+      <div className="profil-grille">
+        {/* Carte de gauche : photo + apercu */}
+        <div className="carte profil-carte">
+          <button className="profil-photo" onClick={() => inputPhoto.current.click()} title="Changer la photo">
+            <Avatar user={user} grand={true} />
+            <span className="profil-photo-bouton"><Icon name="camera" /></span>
+          </button>
+          <input ref={inputPhoto} type="file" accept="image/*" hidden onChange={nouvellePhoto} />
+          <h3>{user.alias || user.nom}</h3>
+          <small>{user.email}</small>
+          {user.bio && <p className="profil-bio">{user.bio}</p>}
+        </div>
 
-      <form className="formulaire formulaire-profil" onSubmit={enregistrerMotDePasse} noValidate>
-        <h2>Changer le mot de passe</h2>
-        {erreurMdp && <p className="erreur">{erreurMdp}</p>}
-        <label>Ancien mot de passe <input type="password" value={mdp.ancien} autoComplete="current-password" onChange={(e) => setMdp({ ...mdp, ancien: e.target.value })} /></label>
-        <label>Nouveau mot de passe <input type="password" value={mdp.nouveau} autoComplete="new-password" onChange={(e) => setMdp({ ...mdp, nouveau: e.target.value })} /></label>
-        <label>Confirmation <input type="password" value={mdp.confirmation} autoComplete="new-password" onChange={(e) => setMdp({ ...mdp, confirmation: e.target.value })} /></label>
-        <Bouton type="submit" chargement={envoiMdp}>Changer le mot de passe</Bouton>
-      </form>
-    </div>
+        <div className="profil-formulaires">
+          {/* Informations */}
+          <form className="carte formulaire profil-form" onSubmit={handleSubmit} noValidate>
+            <h2>Informations</h2>
+            {erreur.general && <p className="erreur">{erreur.general}</p>}
+            <label htmlFor="nom">Nom
+              <input id="nom" value={nom} onChange={(e) => setNom(e.target.value)} />
+              {erreur.nom && (<span className="erreur-champ">{erreur.nom}</span>)}
+            </label>
+            <label htmlFor="alias">Nom d'utilisateur
+              <input id="alias" value={alias} onChange={(e) => setAlias(e.target.value)} />
+              {erreur.alias && (<span className="erreur-champ">{erreur.alias}</span>)}
+            </label>
+            <label htmlFor="email">Email
+              <input type="email" id="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+              {erreur.email && (<span className="erreur-champ">{erreur.email}</span>)}
+            </label>
+            <label htmlFor="bio">Bio
+              <textarea id="bio" value={bio} onChange={(e) => setBio(e.target.value)} rows={3} maxLength={500}
+                        placeholder="Quelques mots sur vous" />
+            </label>
+            <button className="btn btn-orange" type="submit">Enregistrer</button>
+          </form>
+
+          {/* Mot de passe */}
+          <form className="carte formulaire profil-form" onSubmit={handleSubmitMdp} noValidate>
+            <h2>Mot de passe</h2>
+            {erreurMdp.general && <p className="erreur">{erreurMdp.general}</p>}
+            <label htmlFor="ancien">Ancien mot de passe
+              <input type="password" id="ancien" value={ancien} onChange={(e) => setAncien(e.target.value)} />
+              {erreurMdp.ancien && (<span className="erreur-champ">{erreurMdp.ancien}</span>)}
+            </label>
+            <label htmlFor="nouveau">Nouveau mot de passe
+              <input type="password" id="nouveau" value={nouveau} onChange={(e) => setNouveau(e.target.value)} />
+              {erreurMdp.nouveau && (<span className="erreur-champ">{erreurMdp.nouveau}</span>)}
+            </label>
+            <label htmlFor="confirmation">Confirmation
+              <input type="password" id="confirmation" value={confirmation}
+                     onChange={(e) => setConfirmation(e.target.value)} />
+              {erreurMdp.confirmation && (<span className="erreur-champ">{erreurMdp.confirmation}</span>)}
+            </label>
+            <button className="btn btn-clair" type="submit">Changer le mot de passe</button>
+          </form>
+        </div>
+      </div>
+    </>
   );
 }
+export default Profile;

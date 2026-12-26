@@ -12,3 +12,7 @@ dist/
 # Flutter
 mobile/build/
 mobile/.dart_tool/
+mobile/photobomb_mobile/build/
+mobile/photobomb_mobile/.dart_tool/
+mobile/photobomb_mobile/android/
+mobile/photobomb_mobile/ios/

@@ -16,9 +16,6 @@ public class User {
     private String nom;
     private String alias;
 
-    // Nom genere de la photo de profil dans le dossier uploads (null si aucune photo)
-    private String photoProfil;
-
     @Column(unique = true, nullable = false)
     private String email;
 
@@ -31,6 +28,18 @@ public class User {
 
     private LocalDateTime dateInscription = LocalDateTime.now();
 
+    // Profil : petite description et photo de profil (nom du fichier dans uploads/)
+    @Column(length = 500)
+    private String bio;
+
+    private String photoProfil;
+
+    public String getBio() { return bio; }
+    public void setBio(String bio) { this.bio = bio; }
+
+    public String getPhotoProfil() { return photoProfil; }
+    public void setPhotoProfil(String photoProfil) { this.photoProfil = photoProfil; }
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
@@ -39,9 +48,6 @@ public class User {
 
     public String getAlias() { return alias; }
     public void setAlias(String alias) { this.alias = alias; }
-
-    public String getPhotoProfil() { return photoProfil; }
-    public void setPhotoProfil(String photoProfil) { this.photoProfil = photoProfil; }
 
     public String getEmail() { return email; }
     public void setEmail(String email) { this.email = email; }

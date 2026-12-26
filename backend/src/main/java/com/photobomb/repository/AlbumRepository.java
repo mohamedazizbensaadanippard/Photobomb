@@ -7,4 +7,7 @@ import java.util.List;
 public interface AlbumRepository extends JpaRepository<Album, Long> {
 
     List<Album> findByProprietaireId(Long userId);
+
+    // Sprint 3 : les albums partages avec cet utilisateur
+    List<Album> findByPartageAvecId(Long userId);
 }

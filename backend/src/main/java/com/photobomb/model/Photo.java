@@ -21,6 +21,10 @@ public class Photo {
     private LocalDate datePriseDeVue;
     private LocalDateTime dateUpload = LocalDateTime.now();
 
+    // Metadonnees du fichier, remplies a l'upload (Sprint 2 : recherche par metadonnees)
+    private String format;  // jpg, png, gif...
+    private Long taille;    // taille du fichier en octets
+
     @ManyToOne
     @JoinColumn(name = "proprietaire_id")
     private User proprietaire;
@@ -47,6 +51,12 @@ public class Photo {
 
     public LocalDateTime getDateUpload() { return dateUpload; }
     public void setDateUpload(LocalDateTime dateUpload) { this.dateUpload = dateUpload; }
+
+    public String getFormat() { return format; }
+    public void setFormat(String format) { this.format = format; }
+
+    public Long getTaille() { return taille; }
+    public void setTaille(Long taille) { this.taille = taille; }
 
     public User getProprietaire() { return proprietaire; }
     public void setProprietaire(User proprietaire) { this.proprietaire = proprietaire; }

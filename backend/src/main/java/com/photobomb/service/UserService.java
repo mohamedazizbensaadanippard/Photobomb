@@ -1,110 +1,112 @@
 package com.photobomb.service;
 
-import com.photobomb.dto.*;
-import com.photobomb.exception.EmailDejaUtiliseException;
-import com.photobomb.exception.IdentifiantsIncorrectsException;
-import com.photobomb.exception.RessourceIntrouvableException;
 import com.photobomb.model.User;
 import com.photobomb.repository.UserRepository;
-import com.photobomb.security.JwtService;
-import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+import java.util.Optional;
+import java.util.UUID;
 
 @Service
 public class UserService {
 
     private final UserRepository userRepository;
-    private final FileStorageService stockage;
-    private final PasswordEncoder encoder;
-    private final JwtService jwtService;
+    private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
 
-    public UserService(UserRepository userRepository, FileStorageService stockage,
-                       PasswordEncoder encoder, JwtService jwtService) {
+    public UserService(UserRepository userRepository) {
         this.userRepository = userRepository;
-        this.stockage = stockage;
-        this.encoder = encoder;
-        this.jwtService = jwtService;
     }
 
-    // Utilisateur + token JWT, renvoye apres inscription, connexion et modification du profil
-    public AuthResponse reponseAuth(User user) {
-        return new AuthResponse(jwtService.generer(user.getId()), UserDto.de(user));
-    }
-
-    // Inscription : on cree TOUJOURS un nouvel utilisateur a partir des seuls champs du DTO
-    public AuthResponse inscrire(RegisterRequest req) {
-        if (userRepository.existsByEmail(req.email())) {
-            throw new EmailDejaUtiliseException();
+    // Inscription : on verifie les champs puis on hache le mot de passe
+    public User inscrire(User user) {
+        if (user.getEmail() == null || user.getEmail().isBlank()) {
+            throw new IllegalArgumentException("L'email est obligatoire");
         }
-        User user = new User();
-        user.setNom(req.nom().trim());
-        user.setAlias(req.alias().trim());
-        user.setEmail(req.email());
-        user.setMotDePasse(encoder.encode(req.motDePasse()));
+        if (user.getMotDePasse() == null || user.getMotDePasse().length() < 8) {
+            throw new IllegalArgumentException("Le mot de passe doit contenir au moins 8 caracteres");
+        }
+        if (userRepository.existsByEmail(user.getEmail())) {
+            throw new IllegalArgumentException("Cet email est deja utilise");
+        }
+        user.setMotDePasse(encoder.encode(user.getMotDePasse()));
         user.setRole("USER");
-        try {
-            user = userRepository.saveAndFlush(user);
-        } catch (DataIntegrityViolationException e) {
-            throw new EmailDejaUtiliseException(); // deux inscriptions simultanees avec le meme email
+        return userRepository.save(user);
+    }
+
+    public Optional<User> trouver(Long id) {
+        return userRepository.findById(id);
+    }
+
+    // Modifier le profil : nom, alias, email, bio
+    public User modifierProfil(Long id, String nom, String alias, String email, String bio) {
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Utilisateur introuvable"));
+        if (email == null || email.isBlank()) {
+            throw new IllegalArgumentException("L'email est obligatoire");
         }
-        return reponseAuth(user);
-    }
-
-    // Connexion : meme message que l'email soit inconnu ou le mot de passe faux
-    public AuthResponse connecter(LoginRequest req) {
-        User user = userRepository.findByEmail(req.email())
-                .filter(u -> encoder.matches(req.motDePasse(), u.getMotDePasse()))
-                .orElseThrow(IdentifiantsIncorrectsException::new);
-        return reponseAuth(user);
-    }
-
-    public AuthResponse modifierProfil(Long userId, UpdateProfileRequest req) {
-        User user = charger(userId);
-        userRepository.findByEmail(req.email())
-                .filter(autre -> !autre.getId().equals(userId))
-                .ifPresent(autre -> { throw new EmailDejaUtiliseException(); });
-        user.setNom(req.nom().trim());
-        user.setAlias(req.alias().trim());
-        user.setEmail(req.email());
-        try {
-            user = userRepository.saveAndFlush(user);
-        } catch (DataIntegrityViolationException e) {
-            throw new EmailDejaUtiliseException();
+        // si l'email change, il ne doit pas deja etre utilise par quelqu'un d'autre
+        if (!email.equals(user.getEmail()) && userRepository.existsByEmail(email)) {
+            throw new IllegalArgumentException("Cet email est deja utilise");
         }
-        return reponseAuth(user);
+        user.setNom(nom);
+        user.setAlias(alias);
+        user.setEmail(email.trim());
+        user.setBio(bio);
+        return userRepository.save(user);
     }
 
-    public void changerMotDePasse(Long userId, ChangePasswordRequest req) {
-        User user = charger(userId);
-        if (!encoder.matches(req.ancienMotDePasse(), user.getMotDePasse())) {
+    // Changer le mot de passe : il faut donner l'ancien
+    public void changerMotDePasse(Long id, String ancien, String nouveau) {
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Utilisateur introuvable"));
+        if (ancien == null || !encoder.matches(ancien, user.getMotDePasse())) {
             throw new IllegalArgumentException("L'ancien mot de passe est incorrect");
         }
-        user.setMotDePasse(encoder.encode(req.nouveauMotDePasse()));
+        if (nouveau == null || nouveau.length() < 8) {
+            throw new IllegalArgumentException("Le mot de passe doit contenir au moins 8 caracteres");
+        }
+        user.setMotDePasse(encoder.encode(nouveau));
         userRepository.save(user);
     }
 
-    // La photo est gardee dans uploads/ ; PostgreSQL ne stocke que son nom genere.
-    public User changerPhotoProfil(Long userId, MultipartFile fichier) {
-        User user = charger(userId);
-
-        String nouveauNom = stockage.enregistrer(fichier);
-        String ancienNom = user.getPhotoProfil();
-        user.setPhotoProfil(nouveauNom);
-
-        try {
-            User enregistre = userRepository.save(user);
-            stockage.supprimer(ancienNom);
-            return enregistre;
-        } catch (RuntimeException e) {
-            stockage.supprimer(nouveauNom);
-            throw e;
+    // Photo de profil : l'image est copiee dans uploads/ avec un nom unique
+    public User changerPhoto(Long id, MultipartFile fichier) throws IOException {
+        if (fichier == null || fichier.isEmpty()) {
+            throw new IllegalArgumentException("Aucun fichier recu");
         }
+        String type = fichier.getContentType();
+        if (type == null || !type.startsWith("image/")) {
+            throw new IllegalArgumentException("Le fichier doit etre une image");
+        }
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Utilisateur introuvable"));
+
+        String original = fichier.getOriginalFilename() == null ? "" : fichier.getOriginalFilename();
+        int point = original.lastIndexOf('.');
+        String extension = point >= 0 ? original.substring(point).toLowerCase() : "";
+        String nomFichier = "profil-" + UUID.randomUUID() + extension;
+
+        Path dossier = Paths.get("uploads");
+        Files.createDirectories(dossier);
+        Files.copy(fichier.getInputStream(), dossier.resolve(nomFichier), StandardCopyOption.REPLACE_EXISTING);
+
+        user.setPhotoProfil(nomFichier);
+        return userRepository.save(user);
     }
 
-    private User charger(Long userId) {
-        return userRepository.findById(userId)
-                .orElseThrow(() -> new RessourceIntrouvableException("Utilisateur introuvable"));
+    // Connexion : renvoie l'utilisateur, ou null si email / mot de passe faux
+    public User connecter(String email, String motDePasse) {
+        if (email == null || motDePasse == null) {
+            return null;
+        }
+        return userRepository.findByEmail(email)
+                .filter(u -> encoder.matches(motDePasse, u.getMotDePasse()))
+                .orElse(null);
     }
 }

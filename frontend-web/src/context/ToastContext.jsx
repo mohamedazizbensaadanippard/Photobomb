@@ -3,7 +3,7 @@ import { createContext, useContext, useState, useCallback } from "react";
 const ToastContext = createContext(() => {});
 
 // Petites notifications qui apparaissent en bas a droite puis disparaissent
-export function ToastProvider({ children }) {
+export function ToastProvider(props) {
   const [toasts, setToasts] = useState([]);
 
   const notifier = useCallback((message, type = "ok") => {
@@ -14,7 +14,7 @@ export function ToastProvider({ children }) {
 
   return (
     <ToastContext.Provider value={notifier}>
-      {children}
+      {props.children}
       <div className="toasts" role="status" aria-live="polite">
         {toasts.map((t) => <div key={t.id} className={`toast toast-${t.type}`}>{t.message}</div>)}
       </div>
@@ -22,5 +22,5 @@ export function ToastProvider({ children }) {
   );
 }
 
-// Utilisation : const notifier = useToast();  notifier("Album créé");  notifier("Erreur", "erreur");
+// Utilisation : const notifier = useToast();  notifier("Album cree");  notifier("Erreur", "erreur");
 export const useToast = () => useContext(ToastContext);

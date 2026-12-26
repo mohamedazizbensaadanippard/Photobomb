@@ -1,4 +1,4 @@
-# Frontend web (React + Vite)
+# Site web (React + Vite)
 
 ## Lancer
 
@@ -12,24 +12,22 @@ Ouvrir http://localhost:5173 (le backend doit tourner sur le port 8080).
 
 | Dossier | Role |
 |---|---|
-| `src/api` | Les appels au backend (un fichier par ressource). `client.js` contient l'URL de l'API |
-| `src/context` | L'utilisateur connecte (AuthContext) |
-| `src/components` | Les petits morceaux reutilisables (Navbar, PhotoCard...) |
-| `src/pages` | Une page par ecran (Login, Register, Dashboard, Albums, Profile) |
+| `src/api` | Les appels au backend, un fichier par partie (auth, photos, albums, users, commentaires). `client.js` ajoute le jeton a chaque appel |
+| `src/context` | L'utilisateur connecte (AuthContext) et les petits messages (ToastContext) |
+| `src/components` | Les composants reutilises (Shell = menu + barre du haut, PhotoCard, PhotoViewer, Tags, Commentaires...) |
+| `src/pages` | Une page par ecran |
 
-## Ce qui marche deja
+## Les pages
 
-- Inscription (avec validation) et connexion
-- Liste des photos groupees par date, recherche, modification, suppression
-- Albums : lister, creer, supprimer
-- Pages protegees (redirection vers /login si non connecte)
+| Page | Route |
+|---|---|
+| Accueil | `/` |
+| Connexion / Inscription | `/login`, `/register` |
+| Tableau de bord | `/dashboard` |
+| Toutes les photos | `/photos` (avec `?q=mot` pour une recherche) |
+| Albums et un album | `/albums`, `/albums/:id` |
+| Albums partages avec moi | `/partages` |
+| Recherche avancee (metadonnees) | `/recherche` |
+| Profil | `/profil` |
 
-## A faire
-
-- [ ] Upload + vraies images (Sprint 2) : `api/photos.js` et `PhotoCard.jsx`
-- [ ] Voir les photos d'un album, ajouter une photo dans un album
-- [ ] Modifier le profil (Sprint 4) : `pages/Profile.jsx`
-- [ ] JWT (Sprint 1) : rien a changer ici, `api/client.js` envoie deja le token des qu'il existe
-- [ ] Pagination, miniatures, page admin
-
-Les mots `TODO` dans le code indiquent ou travailler.
+Les pages sauf l'accueil, la connexion et l'inscription demandent d'etre connecte.

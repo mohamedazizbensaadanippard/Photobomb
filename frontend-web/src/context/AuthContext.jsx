@@ -3,35 +3,24 @@ import * as authApi from "../api/auth.js";
 
 const AuthContext = createContext(null);
 
-// Garde l'utilisateur connecté et son token JWT même après un refresh
-export function AuthProvider({ children }) {
+// Garde l'utilisateur connecte et son token, meme apres un refresh
+export function AuthProvider(props) {
   const [user, setUser] = useState(() => {
-    try {
-      const saved = localStorage.getItem("user");
-      return saved && localStorage.getItem("token") ? JSON.parse(saved) : null;
-    } catch {
-      return null;
-    }
+    const saved = localStorage.getItem("user");
+    return saved ? JSON.parse(saved) : null;
   });
 
-  // Enregistre { token, user } (réponse de login, register ou modification du profil)
-  function remplacerSession({ token, user: utilisateur }) {
-    localStorage.setItem("token", token);
+  async function login(email, motDePasse) {
+    const data = await authApi.login(email, motDePasse);
+    const { token, ...utilisateur } = data; // le token JWT est garde a part de l'utilisateur
+    if (token) localStorage.setItem("token", token);
     localStorage.setItem("user", JSON.stringify(utilisateur));
     setUser(utilisateur);
   }
 
-  async function login(email, motDePasse) {
-    remplacerSession(await authApi.login(email, motDePasse));
-  }
-
-  // Après l'inscription l'utilisateur est directement connecté
-  async function register(form) {
-    remplacerSession(await authApi.register(form));
-  }
-
-  // Utilisé après la modification de la photo de profil pour garder le menu à jour.
-  function mettreAJourUser(utilisateur) {
+  // Apres une modification du profil : on garde les nouvelles infos (memes si on rafraichit la page)
+  function mettreAJour(nouveau) {
+    const { motDePasse, ...utilisateur } = { ...user, ...nouveau };
     localStorage.setItem("user", JSON.stringify(utilisateur));
     setUser(utilisateur);
   }
@@ -43,8 +32,8 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, login, register, logout, remplacerSession, mettreAJourUser }}>
-      {children}
+    <AuthContext.Provider value={{ user, login, logout, mettreAJour }}>
+      {props.children}
     </AuthContext.Provider>
   );
 }

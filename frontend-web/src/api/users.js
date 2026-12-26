@@ -1,17 +1,16 @@
 import { api } from "./client.js";
 
-export const getMoi = () => api("/users/me");
+// Profil de l'utilisateur connecte
+export const voirProfil = (id) => api(`/users/${id}`);
 
-// Renvoie { token, user } (nouveau token)
-export const modifierProfil = ({ nom, alias, email }) =>
-  api("/users/me", { method: "PUT", body: JSON.stringify({ nom, alias, email }) });
+export const modifierProfil = (id, profil) =>
+  api(`/users/${id}`, { method: "PUT", body: JSON.stringify(profil) });
 
-export const changerMotDePasse = (ancienMotDePasse, nouveauMotDePasse) =>
-  api("/users/me/mot-de-passe", { method: "PUT", body: JSON.stringify({ ancienMotDePasse, nouveauMotDePasse }) });
+export const changerMotDePasse = (id, ancien, nouveau) =>
+  api(`/users/${id}/password`, { method: "PUT", body: JSON.stringify({ ancien, nouveau }) });
 
-// Upload de la photo de profil. Le navigateur choisit le Content-Type multipart.
-export function uploadPhotoProfil(fichier) {
-  const form = new FormData();
-  form.append("fichier", fichier);
-  return api("/users/me/photo-profil", { method: "POST", body: form });
+export function changerPhotoProfil(id, fichier) {
+  const formData = new FormData();
+  formData.append("file", fichier);
+  return api(`/users/${id}/photo`, { method: "POST", body: formData });
 }
